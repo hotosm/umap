@@ -1,4 +1,4 @@
-name: Build & deploy develop to umap-dev.hotosm.org
+name: Deploy to development environment - ex. dev.umap.hotosm.org
 
 on:
   push:
@@ -68,6 +68,7 @@ jobs:
           ALLOWED_HOSTS: ${{ vars.ALLOWED_HOSTS }}
           CSRF_TRUSTED_ORIGINS: ${{ vars.CSRF_TRUSTED_ORIGINS }}
           REALTIME_ENABLED: ${{ vars.REALTIME_ENABLED }}
+          ENABLE_REDIS: ${{ vars.ENABLE_REDIS }}
           UMAP_SOCIAL_AUTH_REDIRECT_IS_HTTPS: ${{ vars.UMAP_SOCIAL_AUTH_REDIRECT_IS_HTTPS }}
           SITE_DOMAIN: ${{ vars.SITE_DOMAIN }}
           # Hanko SSO
@@ -94,6 +95,7 @@ jobs:
             export ALLOWED_HOSTS="$ALLOWED_HOSTS"
             export CSRF_TRUSTED_ORIGINS="$CSRF_TRUSTED_ORIGINS"
             export REALTIME_ENABLED="$REALTIME_ENABLED"
+            export ENABLE_REDIS="$ENABLE_REDIS"
             export UMAP_SOCIAL_AUTH_REDIRECT_IS_HTTPS="$UMAP_SOCIAL_AUTH_REDIRECT_IS_HTTPS"
             # Hanko SSO
             export AUTH_PROVIDER="$AUTH_PROVIDER"
@@ -104,7 +106,7 @@ jobs:
             export COOKIE_DOMAIN="$COOKIE_DOMAIN"
             export COOKIE_SECURE="$COOKIE_SECURE"
             export ADMIN_EMAILS="$ADMIN_EMAILS"
-            APP_DIR="/home/$EC2_USER/umap-dev.hotosm.org"
+            APP_DIR="/home/$EC2_USER/umap"
             # Initial setup if it doesn't exist
             if [ ! -d "\$APP_DIR" ]; then
                 sudo mkdir -p \$APP_DIR
@@ -117,11 +119,14 @@ jobs:
             git fetch origin develop
             git reset --hard origin/develop
             echo "Updated to latest develop"
-            envsubst '\$SITE_DOMAIN' < deploy/nginx/default.tpl.conf > nginx/conf.d/umap.conf
-            envsubst '\$SITE_DOMAIN' < deploy/nginx/default-init.tpl.conf > nginx/default-init.conf
+            envsubst '\$SITE_DOMAIN' < deploy/nginx/default-dev.tpl.conf > nginx/conf.d/umap.conf
+            # Generate dummy ssl certificate if needed (initial deployment)
+            source deploy/ssl/cert_dummy.sh
             # Pull and deploy
             docker compose -f compose.dev.yml pull
             docker compose -f compose.dev.yml up -d --force-recreate
+            # Generate SSL certificate if needed (initial deployment)
+            source deploy/ssl/cert_new.sh
             # Cleanup
             docker image prune -af
             echo "Deployment complete"
